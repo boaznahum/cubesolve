@@ -41,6 +41,7 @@ export class AppState extends EventTarget {
         // -- Toolbar / Config --
         this.debug = false;
         this.animationEnabled = true;
+        this.voidMode = false;
         this.solverName = '';
         this.solverList = [];
         this.sliceStart = 0;
@@ -132,6 +133,7 @@ export class AppState extends EventTarget {
         if (msg.toolbar) {
             patch.debug = msg.toolbar.debug;
             patch.animationEnabled = msg.toolbar.animation;
+            patch.voidMode = !!msg.toolbar.void_mode;
             patch.solverName = msg.toolbar.solver_name;
             patch.solverList = msg.toolbar.solver_list;
             patch.sliceStart = msg.toolbar.slice_start;

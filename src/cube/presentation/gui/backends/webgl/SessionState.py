@@ -68,6 +68,7 @@ class SessionStateSnapshot:
     # -- Toolbar / Config --
     debug: bool = False
     animation_enabled: bool = True
+    void_mode: bool = False  # Void Cube (3x3 without centers) switch
     solver_name: str = ""
     solver_list: list[str] = field(default_factory=list)
     slice_start: int = 0
@@ -134,6 +135,7 @@ class SessionStateSnapshot:
             "toolbar": {
                 "debug": self.debug,
                 "animation": self.animation_enabled,
+                "void_mode": self.void_mode,
                 "solver_name": self.solver_name,
                 "solver_list": self.solver_list,
                 "slice_start": self.slice_start,

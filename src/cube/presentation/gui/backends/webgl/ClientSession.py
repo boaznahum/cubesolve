@@ -350,6 +350,7 @@ class ClientSession:
             # Toolbar / Config
             debug=cfg.solver_debug,
             animation_enabled=op.animation_enabled,
+            void_mode=app.cube.void_mode,
             solver_name=app.slv.name,
             solver_list=[s.display_name for s in SolverName.user_visible()],
             slice_start=vs.slice_start,
@@ -931,6 +932,7 @@ class ClientSession:
             "stop": Commands.STOP_ANIMATION,
             "toggle_debug": Commands.TOGGLE_DEBUG,
             "toggle_animation": Commands.TOGGLE_ANIMATION,
+            "toggle_void": Commands.VOID_MODE_TOGGLE,
             "ROTATE_R": Commands.ROTATE_R,
             "ROTATE_R_PRIME": Commands.ROTATE_R_PRIME,
             "ROTATE_L": Commands.ROTATE_L,
@@ -955,6 +957,11 @@ class ClientSession:
 
         command = command_map.get(command_name)
         if not command:
+            return
+
+        # Void Cube toggle: not while solving or playing (it changes what "solved" means)
+        if command_name == "toggle_void" and self._fsm.state not in (FlowState.IDLE, FlowState.READY):
+            self.send_state()
             return
 
         # Gate face turns by FSM — only allowed in IDLE/READY

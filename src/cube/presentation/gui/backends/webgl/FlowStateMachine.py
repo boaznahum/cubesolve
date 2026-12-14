@@ -157,6 +157,7 @@ _BUTTON_TABLE: dict[str, set[FlowState]] = {
     "speed_change":   set(FlowState),  # all states
     "clear_history":  {FlowState.IDLE, FlowState.READY},
     "enter_edit":     {FlowState.IDLE, FlowState.READY},
+    "toggle_void":    {FlowState.IDLE, FlowState.READY},
 }
 
 # Actions that additionally require data guards

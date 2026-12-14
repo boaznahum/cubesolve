@@ -189,7 +189,7 @@ https://user-images.githubusercontent.com/3913990/172851026-05582a7f-1c12-4732-a
 
 ### Void Cube
 
-Press `V` to toggle Void Cube mode: a 3x3 without centers. The centers are drawn
+Press `V`, or click **Void** in the WebGL toolbar, to toggle Void Cube mode: a 3x3 without centers. The centers are drawn
 as empty holes, and the cube counts as solved when every face shows one color on
 its corners and edges. The mode is kept across resets and size changes, and only
 takes effect on a 3x3.

@@ -26,7 +26,17 @@ Void Cube parity handling.
 - ruff, mypy, pyright clean (fixed pre-existing Linux mypy error on msvcrt.getwch).
 - Tests need a display for pyglet: run with `xvfb-run -a`.
 
+## WebGL Void button (v1.86)
+- `static/index.html`: `#btn-void` (data-cmd="toggle_void") next to Anim.
+- `SessionState.void_mode` -> `toolbar.void_mode` -> `AppState.voidMode`;
+  `Toolbar.js` shows Void:ON/OFF, green only when ON and size is 3x3.
+- `ClientSession`: "toggle_void" -> `Commands.VOID_MODE_TOGGLE`, refused unless FSM
+  is IDLE/READY; `FlowStateMachine._BUTTON_TABLE["toggle_void"]` disables the button
+  while solving/playing/editing. Tests in tests/webgl/test_flow_state_machine.py.
+- Checked by hand in headless Chromium (three.js served from npm tarball because the
+  CDN is blocked here). tests/webgl E2E cannot run in this container (Playwright
+  browser build mismatch + CDN blocked).
+
 ## Next steps / ideas
-- WebGL browser toolbar has no Void button (key V works via key forwarding).
 - Status bar could show "Void" when the mode is on.
 - Not committed yet: waiting for user approval.

@@ -472,6 +472,19 @@ class TestEditMode:
         assert a["reset_session"] is True
         assert a["speed_change"] is True
 
+    def test_toggle_void_allowed_when_idle(self, fsm: FlowStateMachine) -> None:
+        a = fsm.allowed_actions(has_redo=False, has_history=False)
+        assert a["toggle_void"] is True
+
+    def test_toggle_void_blocked_while_solving_or_editing(self, fsm: FlowStateMachine) -> None:
+        """The Void Cube switch changes what "solved" means: not mid-solve."""
+        fsm.send(FlowEvent.SOLVE)
+        assert fsm.allowed_actions(has_redo=False, has_history=False)["toggle_void"] is False
+        fsm.send(FlowEvent.SOLVE_DONE, has_redo=True, has_history=False)
+        assert fsm.allowed_actions(has_redo=True, has_history=False)["toggle_void"] is True
+        fsm.send(FlowEvent.ENTER_EDIT)
+        assert fsm.allowed_actions(has_redo=True, has_history=False)["toggle_void"] is False
+
     def test_full_edit_cycle(self, fsm: FlowStateMachine) -> None:
         """Full cycle: IDLE → EDITING → EXIT → READY → PLAY_ALL."""
         assert fsm.send(FlowEvent.ENTER_EDIT)

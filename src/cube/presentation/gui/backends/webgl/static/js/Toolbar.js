@@ -116,6 +116,17 @@ export class Toolbar {
     }
 
     _updateToolbarFromState(appState) {
+        // Void Cube toggle (only takes effect on a 3x3)
+        const btnVoid = document.getElementById('btn-void');
+        if (btnVoid) {
+            const is3x3 = appState.cubeSize === 3;
+            btnVoid.textContent = appState.voidMode ? 'Void:ON' : 'Void:OFF';
+            btnVoid.className = 'tb-btn ' + (appState.voidMode && is3x3 ? 'tb-on' : 'tb-off');
+            btnVoid.title = is3x3
+                ? 'Void Cube: a 3x3 without centers (key V)'
+                : 'Void Cube: a 3x3 without centers (key V) - takes effect on a 3x3';
+        }
+
         // Animation toggle
         const btnAnim = document.getElementById('btn-anim');
         if (btnAnim) {
