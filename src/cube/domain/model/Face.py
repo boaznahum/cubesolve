@@ -671,6 +671,19 @@ class Face(SuperElement, Hashable, Colorable):
                    for part in chain(self._corners, self._edges))
 
     @property
+    def solved_ignoring_center(self) -> bool:
+        """True if all corner and edge stickers on this face share one color.
+
+        The center is not compared, used for the Void Cube (see ``Cube.is_void``).
+        """
+        if not all(p.is3x3 for p in self._edges):
+            return False
+
+        c = self._corners[0].face_color(self)
+        return all(part.face_color(self) == c
+                   for part in chain(self._corners, self._edges))
+
+    @property
     def is3x3(self):
         if self.cube.n_slices == 0:
             return True  # 2x2: no edges/centers, trivially reduced

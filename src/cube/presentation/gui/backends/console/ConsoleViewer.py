@@ -37,6 +37,7 @@ def _color_2_str(c: Color, x: str) -> str:
         _colors[Color.GREEN] = colorama.Fore.GREEN
         _colors[Color.RED] = colorama.Fore.RED
         _colors[Color.WHITE] = colorama.Fore.WHITE
+        _colors[Color.UNCOLORED] = colorama.Fore.BLACK  # Void Cube centers
 
         _inited = True
 
@@ -247,7 +248,11 @@ def _plot_face(b: _Board, f: Face, fy: int, fx: int, flip_v=False, flip_h=False)
 
         c: Color
         char: str
-        if p:
+        if p and f.cube.is_void and p is f.center:
+            # Void Cube: centers are empty holes
+            c = Color.UNCOLORED
+            char = " "
+        elif p:
             c = p.get_face_edge(f).color
             char = _part_id(p)
         else:

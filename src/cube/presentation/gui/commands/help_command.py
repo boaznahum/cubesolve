@@ -125,6 +125,7 @@ def _build_help_sections() -> list[tuple[str, list[HelpEntry]]]:
         ("CUBE MODIFICATION", [
             ("Increase cube size (2x2 -> 3x3 -> 4x4...)", Commands.SIZE_INC),
             ("Decrease cube size (4x4 -> 3x3 -> 2x2...)", Commands.SIZE_DEC),
+            ("Toggle Void Cube mode (3x3 without centers)", Commands.VOID_MODE_TOGGLE),
             ("Reset cube to solved (all white, yellow on top)", Commands.RESET_CUBE),
             ("Reset cube AND camera view to defaults", Commands.RESET_CUBE_AND_VIEW),
             ("Undo last move (user move or solver step)", Commands.UNDO),

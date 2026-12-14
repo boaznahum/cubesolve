@@ -156,6 +156,7 @@ KEY_BINDINGS_NORMAL: list[KeyBinding] = [
     # -------------------------------------------------------------------------
     (Keys.EQUAL, 0, Commands.SIZE_INC),
     (Keys.MINUS, 0, Commands.SIZE_DEC),
+    (Keys.V, 0, Commands.VOID_MODE_TOGGLE),  # Void Cube: 3x3 without centers
 
     # -------------------------------------------------------------------------
     # Slice Selection

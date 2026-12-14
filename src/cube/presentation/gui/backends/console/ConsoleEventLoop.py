@@ -77,7 +77,7 @@ class ConsoleEventLoop(EventLoop):
                 try:
                     # Windows
                     import msvcrt
-                    ch = msvcrt.getwch()
+                    ch = msvcrt.getwch()  # type: ignore[attr-defined,unused-ignore]
                     return ch.upper()
                 except ImportError:
                     # Linux/Unix - use termios for raw single-char input

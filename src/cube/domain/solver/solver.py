@@ -87,10 +87,12 @@ class SolveStep(Enum):
 
 
 class ParityType(Enum):
-    """Types of parity that can occur in even-layered cubes."""
+    """Types of parity: even-layered cubes, and the Void Cube (3x3 without centers)."""
     EvenEdge = ("Even Edge(OLL)", "Even Edge")
     CornerSwap = ("Corner(PLL)", "Corner Swap")
     PartialEdge = ("Partial Edge", "Partial Edge")
+    # Void Cube: the hidden centers were a slice quarter turn away from the corners
+    VoidCenter = ("Void Center(slice)", "Void Center")
 
     _display_name: str
     _short_name: str
@@ -135,6 +137,9 @@ class SolverResults:
     def add_partial_edge_parity(self, fix: ParityFix | None) -> None:
         self.add_parity(ParityType.PartialEdge, fix)
 
+    def add_void_center_parity(self, fix: ParityFix | None) -> None:
+        self.add_parity(ParityType.VoidCenter, fix)
+
     def merge(self, other: "SolverResults") -> None:
         """Accumulate parity info from a child SolverResults into this one."""
         self._parities.extend(other._parities)
@@ -168,6 +173,11 @@ class SolverResults:
         return fixes[-1] if fixes else None
 
     @property
+    def was_void_center_parity(self) -> ParityFix | None:
+        fixes = self.fixes_for(ParityType.VoidCenter)
+        return fixes[-1] if fixes else None
+
+    @property
     def has_parity(self) -> bool:
         """Check if any parity was detected."""
         return bool(self._parities)
@@ -175,7 +185,7 @@ class SolverResults:
     def parity_summary(self) -> str:
         """Return a summary of detected parities."""
         parts: list[str] = []
-        for parity_type in (ParityType.EvenEdge, ParityType.CornerSwap, ParityType.PartialEdge):
+        for parity_type in ParityType:
             fixes = self.fixes_for(parity_type)
             if not fixes:
                 continue

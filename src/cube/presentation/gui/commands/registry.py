@@ -48,6 +48,7 @@ from .concrete import (
     SizeDecCommand,
     # Size
     SizeIncCommand,
+    VoidModeToggleCommand,
     # Timing
     SleepCommand,
     SliceResetCommand,
@@ -237,6 +238,7 @@ class Commands:
     SIZE_3 = SetSizeCommand(size=3)
     SIZE_4 = SetSizeCommand(size=4)
     SIZE_5 = SetSizeCommand(size=5)
+    VOID_MODE_TOGGLE = VoidModeToggleCommand()
 
     # =========================================================================
     # SLICE SELECTION

@@ -16,6 +16,7 @@ from cube.domain.solver.common.SolverStatistics import (
 )
 from cube.domain.solver.common.CommonOp import CommonOp
 from cube.domain.solver.protocols import OperatorProtocol
+from cube.domain.solver.ParityFix import ParityFix
 from cube.domain.solver.solver import SolverResults, SolveStep
 from cube.utils.logging import CubeLogger
 
@@ -91,7 +92,16 @@ class AbstractSolver(Solver, ABC):
                     self.reset_block_statistics()
                     history_before = len(self._op.history())
                     count_before = self._op.count
+
+                    void_parity: bool = False
+                    if self._cube.is_void:
+                        if self._cube.solved:
+                            return SolverResults()
+                        void_parity = self._fix_void_parity()
+
                     result = self._solve_impl(what)
+                    if void_parity:
+                        result.add_void_center_parity(ParityFix.NonAdvanced)
                     count_after = self._op.count
                     raw_count = count_after - count_before
                     history_slice = self._op.history()[history_before:]
@@ -108,6 +118,24 @@ class AbstractSolver(Solver, ABC):
         finally:
             self.__logger.setLevel(saved_level)
             self._debug_override = None
+
+    def _fix_void_parity(self) -> bool:
+        """Void Cube: fix Void Cube parity with one E move before solving.
+
+        See ``VoidCubeAligner``. Child solvers (e.g. the 3x3 solver inside an
+        orchestrator) find no parity left and play nothing.
+
+        Returns True if Void Cube parity was found (and fixed).
+        """
+        from cube.domain.solver.common.VoidCubeAligner import VoidCubeAligner
+
+        fixed = VoidCubeAligner(self._op).fix_parity()
+        if fixed:
+            self._logger.log(
+                logging.DEBUG,
+                "Void Cube parity: played E (middle layer, turned like D)",
+            )
+        return fixed
 
     @property
     def _is_2x2_solver(self) -> bool:

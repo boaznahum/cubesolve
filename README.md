@@ -187,6 +187,29 @@ https://user-images.githubusercontent.com/3913990/172851026-05582a7f-1c12-4732-a
     F5 - Big cube edges
     Ctrl + click on any toolbar solve button forces animation off
 
+### Void Cube
+
+Press `V` to toggle Void Cube mode: a 3x3 without centers. The centers are drawn
+as empty holes, and the cube counts as solved when every face shows one color on
+its corners and edges. The mode is kept across resets and size changes, and only
+takes effect on a 3x3.
+
+**Void Cube parity.** Because the centers are invisible, a middle slice quarter
+turn can leave the hidden centers a quarter turn away from the frame the corners
+define. Solving relative to the corners then ends with two corners (or two edges)
+swapped.
+
+**The fix: one E move.** Before solving, the solver checks for this parity and, if
+found, plays a single `E` with an on-screen heading. It reports `Void Center` parity.
+
+- `E` turns only the **middle horizontal layer**, between the top (U) and bottom (D)
+  layers, in the same direction as `D`: as seen from the front, the front middle
+  edges move to the **right** (front → right → back → left).
+- The top and bottom layers do not move, so a bottom face you have built stays as
+  it is. Only the four middle-layer edges move; re-solve them afterwards.
+- `E'` (front → left) fixes the parity just as well. The direction doesn't matter,
+  only that it is a single quarter turn (not `E2`).
+
 ### Recording
     Ctrl+P - Start/stop recording manual sequences, scrambling, solutions
     P - Play last recording
@@ -311,6 +334,7 @@ python -m cube.main_any_backend -c "SPEED_UP+SPEED_UP+SCRAMBLE_1+SOLVE_ALL+QUIT"
 | **Textures** | T | Ctrl+Shift | `TEXTURE_SET_CYCLE` | Cycle texture sets (pyglet2 only) |
 | **Cube Size** | = | - | `SIZE_INC` | Increase cube size |
 | | - | - | `SIZE_DEC` | Decrease cube size |
+| **Void Cube** | V | - | `VOID_MODE_TOGGLE` | Toggle Void Cube mode (3x3 without centers) |
 | **Slice Selection** | [ | - | `SLICE_START_INC` | Increase slice start index |
 | | [ | Shift | `SLICE_START_DEC` | Decrease slice start index |
 | | [ | Alt | `SLICE_RESET` | Reset slice selection |

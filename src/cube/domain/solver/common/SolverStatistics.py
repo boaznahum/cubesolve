@@ -207,7 +207,7 @@ class ParityTopic(StatsTopic):
     def format_lines(self) -> list[str]:
         from cube.domain.solver.solver import ParityType
         parts: list[str] = []
-        for parity_type in (ParityType.EvenEdge, ParityType.CornerSwap, ParityType.PartialEdge):
+        for parity_type in ParityType:
             fixes = [fix for pt, fix in self._parities if pt == parity_type]
             if not fixes:
                 continue

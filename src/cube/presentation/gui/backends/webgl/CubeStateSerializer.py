@@ -28,7 +28,7 @@ from cube.application.markers._marker_creators import (
     color_float_to_255,
 )
 from cube.application.markers._outlined_circle_marker import OutlinedCircleMarker
-from cube.domain.model.Color import color2rgb_int
+from cube.domain.model.Color import Color, color2rgb_int
 
 if TYPE_CHECKING:
     from cube.domain.model.Cube import Cube
@@ -173,9 +173,14 @@ def _extract_face_data(face: "Face", n: int) -> dict[str, list[Any]]:
             center = face.center
             center_slice = center.get_slice((0, 0))
             edge_on_face = center_slice.get_face_edge(face)
-            rgb = color2rgb_int(edge_on_face.color)
-            color_grid[1][1] = list(rgb)
-            edge_grid[1][1] = edge_on_face
+            if face.cube.is_void_center(center_slice):
+                # Void Cube: the center is an empty hole - no color, no markers
+                color_grid[1][1] = list(color2rgb_int(Color.UNCOLORED))
+                edge_grid[1][1] = None
+            else:
+                rgb = color2rgb_int(edge_on_face.color)
+                color_grid[1][1] = list(rgb)
+                edge_grid[1][1] = edge_on_face
         else:
             # NxN — center is (n-2)x(n-2)
             center = face.center

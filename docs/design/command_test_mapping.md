@@ -58,6 +58,7 @@ def test_zoom_in():
 |---------|-----|----------------|-----------|
 | `SIZE_INC` | = | `vs.cube_size`, `cube.size` | Both increase by 1 |
 | `SIZE_DEC` | - | `vs.cube_size`, `cube.size` | Both decrease by 1 (min 3) |
+| `VOID_MODE_TOGGLE` | V | `cube.void_mode`, `cube.is_void` | Toggles True/False; `is_void` only on 3x3 |
 
 ### Slice Selection
 

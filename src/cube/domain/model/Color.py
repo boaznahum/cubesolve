@@ -57,7 +57,7 @@ class Color(Enum):
     LIGHT_SEAFOAM_GREEN = "lsgrn"
     LIGHTISH_PURPLE = "LPnk"
     ELECTRIC_PINK = "EPnk"
-    UNCOLORED = "N/A"  # sentinel for parts with no physical color (e.g., 2x2 virtual centers)
+    UNCOLORED = "N/A"  # sentinel for parts with no physical color (2x2 virtual centers, Void Cube centers)
 
     def __str__(self) -> str:
         return self.name ## see below
@@ -129,7 +129,9 @@ def _n2c(n: str) -> tuple[float, float, float]:
     """
     _n = n.lower().replace("_", " ")
     if _n == "uncolored":
-        return (0.5, 0.5, 0.5)  # gray sentinel — should never be rendered
+        # Dark "hole": rendered only for the hidden centers of a Void Cube
+        # (2x2 virtual centers are never rendered)
+        return (0.12, 0.12, 0.12)
     mapping = mplcolors.get_named_colors_mapping()
 
     if _n not in mapping:

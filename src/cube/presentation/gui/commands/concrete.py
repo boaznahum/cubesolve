@@ -456,6 +456,24 @@ class SetSizeCommand(Command):
         return CommandResult()
 
 
+@dataclass(frozen=True)
+class VoidModeToggleCommand(Command):
+    """Command to toggle Void Cube mode (a 3x3 without centers).
+
+    The cube keeps its state; only the centers become hidden (or visible
+    again). The mode is kept across resets and size changes, and only takes
+    effect on a 3x3 cube.
+    """
+
+    def execute(self, ctx: CommandContext) -> CommandResult:
+        cube = ctx.cube
+        cube.void_mode = not cube.void_mode
+        state = "ON" if cube.void_mode else "OFF"
+        note = "" if cube.size == 3 or not cube.void_mode else " (takes effect on a 3x3)"
+        ctx.vs.logger.log(CubeLogger.verbose_level(), f"Void Cube: {state}{note}")
+        return CommandResult()
+
+
 # =============================================================================
 # SLICE SELECTION COMMANDS
 # =============================================================================

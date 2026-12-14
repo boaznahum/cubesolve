@@ -143,7 +143,7 @@ from cube.utils.config_protocol import ConfigProtocol
 from cube.utils.service_provider import IServiceProvider
 
 from ._elements import AxisName, PartColorsID
-from .PartSlice import CornerSlice, EdgeWing, PartSlice
+from .PartSlice import CenterSlice, CornerSlice, EdgeWing, PartSlice
 from .Center import Center
 from .Corner import Corner
 from cube.domain.model.Color import Color
@@ -372,6 +372,8 @@ class Cube(CubeSupplier):
         self._is_moves_visible: bool = False  # Computed: visible AND textures AND NOT query_mode
         self._listeners: list["CubeListener"] = []
         self._is_even_cube_shadow: bool = False
+        # Void Cube mode (3x3 only): centers are hidden, see ``is_void``
+        self._is_void: bool = False
         self._mutation_cache: CacheManager = CacheManager.create(sp.config)
 
         from cube.domain.geometric.cube_layout import CubeLayout as CL
@@ -550,6 +552,46 @@ class Cube(CubeSupplier):
     @is_even_cube_shadow.setter
     def is_even_cube_shadow(self, value: bool) -> None:
         self._is_even_cube_shadow = value
+
+    @property
+    def void_mode(self) -> bool:
+        """The Void Cube mode switch, as set by the user.
+
+        Kept across ``reset()`` and size changes. It only takes effect on a
+        3x3 cube, see ``is_void``.
+        """
+        return self._is_void
+
+    @void_mode.setter
+    def void_mode(self, value: bool) -> None:
+        self._is_void = value
+
+    @property
+    def is_void(self) -> bool:
+        """True if this cube behaves as a Void Cube: a 3x3 without centers.
+
+        On a Void Cube the centers are invisible, so:
+
+        - ``solved`` ignores the centers: the cube is solved when every face
+          shows a single color on its corners and edges, whatever the
+          (hidden) centers are.
+        - Viewers draw the centers as empty holes.
+        - Solvers first align the hidden centers with the corners
+          (see ``VoidCubeAligner``); this is where Void Cube parity shows up.
+
+        The centers still exist in the model, they are simply not visible.
+        """
+        return self._is_void and self._size == 3
+
+    def is_void_center(self, part_slice: PartSlice | None) -> bool:
+        """True if ``part_slice`` is a center that a Void Cube hides.
+
+        Viewers draw such a sticker as an empty hole (``Color.UNCOLORED``)
+        with no texture or markers.
+        """
+        if part_slice is None or not self.is_void:
+            return False
+        return isinstance(part_slice, CenterSlice)
 
     def _update_is_moves_visible(self) -> None:
         """Recompute _is_moves_visible from current state.
@@ -1614,6 +1656,9 @@ class Cube(CubeSupplier):
 
     @property
     def solved(self) -> bool:
+        if self.is_void:
+            return all(f.solved_ignoring_center for f in self.faces)
+
         return (self._front.solved and
                 self._left.solved and
                 self._right.solved and

@@ -163,3 +163,24 @@ solver/
 - `arch.md` - Main architecture document
 - `readme_files/solver.puml` - PlantUML class diagrams
 - `PARITY_HANDLING_ORCHESTRATOR.md` - Parity detection and fixing flow
+
+## Void Cube (3x3 without centers)
+
+`Cube.void_mode` turns a 3x3 into a Void Cube (`Cube.is_void` is True only on a 3x3).
+The centers still exist in the model but are hidden: viewers draw them as holes
+(`Cube.is_void_center()`), and `Cube.solved` ignores them
+(`Face.solved_ignoring_center`).
+
+`AbstractSolver.solve()` handles it for every solver, before `_solve_impl()`:
+
+1. If the Void Cube is already solved, nothing is played.
+2. `VoidCubeAligner` (in `common/`) picks the center arrangement that matches the
+   most corners (ties broken by colors only, so the choice does not depend on the
+   hidden centers). If the hidden centers are an odd number of slice quarter turns
+   away from it, the cube has Void Cube parity (seen by a person as two corners or
+   two edges swapped).
+3. Parity is fixed with a single `E` (middle horizontal layer, turned like D),
+   played under an annotation heading, and reported as `ParityType.VoidCenter`.
+   E is used because the U and D layers do not move.
+4. The regular 3x3 solver then finishes the cube, relative to the hidden centers.
+   Child solvers run the same check, find no parity, and play nothing.

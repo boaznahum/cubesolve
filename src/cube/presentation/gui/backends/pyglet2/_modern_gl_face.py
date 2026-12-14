@@ -123,6 +123,11 @@ class ModernGLFace:
                 # Get PartEdge for this face (for texture lookup from c_attributes)
                 part_edge = part_slice.get_face_edge(cube_face) if part_slice else None
 
+                # Void Cube: centers are empty holes - no color, texture or markers
+                if cube_face.cube.is_void_center(part_slice):
+                    rgb = color2rgb_float(Color.UNCOLORED)
+                    part_edge = None
+
                 # Calculate cell corners
                 corners = self._calc_cell_corners(row, col, cell_size)
 
