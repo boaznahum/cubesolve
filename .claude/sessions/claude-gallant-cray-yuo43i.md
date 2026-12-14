@@ -37,6 +37,17 @@ Void Cube parity handling.
   CDN is blocked here). tests/webgl E2E cannot run in this container (Playwright
   browser build mismatch + CDN blocked).
 
+## Ruwix's one-sequence fix (v1.86.2)
+- Boaz's decision (relayed via the cubes-solutions session, confirmed by Boaz here):
+  drop the 19-move Kociemba two-corner swap, use Ruwix's `M U M U' M' U' M' U2 M U'`
+  (https://ruwix.com/twisty-puzzles/void-cube/), credited in the README. The solver
+  keeps playing E.
+- Tests build the parity cases by painting stickers (`_paint_parity_case`: T-perm's
+  corner or edge stickers + centers as after one E), so no solving sequence is
+  needed to set them up. Ruwix: on solved = (0 corners, 3 edges) out, parity flips;
+  on both cases (after scramble + CFOP solve, seeds 0-4) the bottom two layers are
+  unchanged, the parity is gone, and the solver finishes with no Void parity.
+
 ## Next steps / ideas
 - Status bar could show "Void" when the mode is on.
 - Not committed yet: waiting for user approval.

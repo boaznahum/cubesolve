@@ -210,6 +210,12 @@ found, plays a single `E` with an on-screen heading. It reports `Void Center` pa
 - `E'` (front → left) fixes the parity just as well. The direction doesn't matter,
   only that it is a single quarter turn (not `E2`).
 
+**Another way: one sequence.** Instead of `E` and re-solving the middle edges, hold the
+solved bottom face down with the parity in the top layer and play
+`M U M U' M' U' M' U2 M U'` (from [Ruwix](https://ruwix.com/twisty-puzzles/void-cube/);
+`M` turns like `L`). The bottom two layers come back as they were, and the top layer
+becomes an ordinary last-layer case. The solver itself still uses `E`.
+
 ### Recording
     Ctrl+P - Start/stop recording manual sequences, scrambling, solutions
     P - Play last recording

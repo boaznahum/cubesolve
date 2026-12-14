@@ -15,10 +15,19 @@ from cube.domain.solver import Solvers
 from cube.domain.solver.common.VoidCubeAligner import VoidCubeAligner, _turn_frame
 from cube.domain.solver.SolverName import SolverName
 
-# A 3x3 state that, on a Void Cube, shows exactly two corners swapped
-# (UFR <-> UBR) and everything else solved. It is the inverse of a
-# 19-move solution found with the Kociemba solver for that state.
-_TWO_CORNERS_SWAPPED_SOLUTION = "U R U B D2 F2 R' D F' L' F B2 D' F2 D2 L2 U' R2 L2"
+# Ruwix's one-sequence Void Cube parity fix, from
+# https://ruwix.com/twisty-puzzles/void-cube/ (M turns like L).
+# Hold: solved bottom face down, the parity in the top layer.
+RUWIX_PARITY_ALG = "M U M U' M' U' M' U2 M U'"
+
+# T-perm: swaps corners UFR/UBR and edges UL/UR. Used only to read which
+# stickers a two-corner (or two-edge) swap shows; never played on the test cube.
+_T_PERM = "R U R' U' R' F R2 U' R' U' R U R' F'"
+
+# Sticker cells (face, row-major index; row 0 is the bottom row) that a
+# T-perm changes: the UFR/UBR corners, and the UL/UR edges.
+_CORNER_SWAP_CELLS = [("F", 8), ("B", 6), ("R", 6), ("R", 8)]
+_EDGE_SWAP_CELLS = [("L", 7), ("R", 7)]
 
 _SOLVERS = [SolverName.LBL, SolverName.CFOP, SolverName.KOCIEMBA]
 
@@ -32,6 +41,51 @@ def _void_app() -> AbstractApp:
 def _fully_solved(cube: Cube) -> bool:
     """Solved including the hidden centers."""
     return all(f.solved for f in cube.faces)
+
+
+def _paint_parity_case(app: AbstractApp, cells: list[tuple[str, int]]) -> None:
+    """Turn a solved cube into a Void Cube parity case by painting stickers.
+
+    The case is built without any solving sequence, so the tests that fix it
+    are not circular: the given cells get the stickers a T-perm would show
+    there (two corners, or two edges, swapped), and the hidden centers get
+    the arrangement one E move gives. That makes it a position a real Void
+    Cube can reach: corners odd, edges even, centers odd.
+    """
+    from cube.presentation.gui.backends.webgl.CubeStateSerializer import (
+        apply_cube_colors,
+        extract_cube_color_names,
+    )
+
+    cube = app.cube
+    assert _fully_solved(cube)
+    names = extract_cube_color_names(cube)
+
+    t_perm = Algs.parse(_T_PERM)
+    app.op.play(t_perm, animation=False)
+    swapped = extract_cube_color_names(cube)
+    app.op.play(t_perm.inv(), animation=False)
+
+    app.op.play(Algs.E, animation=False)
+    centers_after_e = extract_cube_color_names(cube)
+    app.op.play(Algs.E.prime, animation=False)
+
+    for face in names:
+        names[face][4] = centers_after_e[face][4]
+    for face, i in cells:
+        names[face][i] = swapped[face][i]
+    apply_cube_colors(cube, names)
+
+
+def _bottom_two_layers(cube: Cube) -> dict[str, list[str]]:
+    """Sticker names of the D face and the lower two rows of the side faces (centers left out)."""
+    from cube.presentation.gui.backends.webgl.CubeStateSerializer import extract_cube_color_names
+
+    names = extract_cube_color_names(cube)
+    result = {"D": [c for i, c in enumerate(names["D"]) if i != 4]}
+    for face in ("F", "R", "B", "L"):
+        result[face] = [c for i, c in enumerate(names[face][:6]) if i != 4]
+    return result
 
 
 @pytest.mark.parametrize("slice_name", ["M", "E", "S"])
@@ -84,7 +138,7 @@ def test_two_corners_swapped_is_void_parity() -> None:
     """The state from the user's question: two corners swapped on a Void Cube."""
     app = _void_app()
     cube = app.cube
-    app.op.play(Algs.parse(_TWO_CORNERS_SWAPPED_SOLUTION).inv(), animation=False)
+    _paint_parity_case(app, _CORNER_SWAP_CELLS)
 
     # Relative to the corners' frame, exactly two corners are out of place,
     # and the centers must move by a slice quarter turn: that is the parity.
@@ -174,7 +228,7 @@ def test_parity_fix_is_one_e_move_keeping_top_and_bottom() -> None:
     """The parity fix is a single E: the U and D layers do not move."""
     app = _void_app()
     cube = app.cube
-    app.op.play(Algs.parse(_TWO_CORNERS_SWAPPED_SOLUTION).inv(), animation=False)
+    _paint_parity_case(app, _CORNER_SWAP_CELLS)
 
     up_before = _face_stickers(cube, "U")
     down_before = _face_stickers(cube, "D")
@@ -213,29 +267,49 @@ def _wrong_pieces_in_corners_frame(cube: Cube) -> tuple[int, int]:
     return wrong_corners, wrong_edges
 
 
-def test_two_corner_swap_alg_swaps_only_two_corners() -> None:
-    """Played on a solved Void Cube, the 19-move algorithm swaps exactly two
-    corners and moves nothing else (checked forward, not via its inverse)."""
+def test_parity_cases_are_what_they_claim() -> None:
+    """The painted cases: two corners, or two edges, swapped, with Void parity."""
+    for cells, expected in ((_CORNER_SWAP_CELLS, (2, 0)), (_EDGE_SWAP_CELLS, (0, 2))):
+        app = _void_app()
+        _paint_parity_case(app, cells)
+        assert app.cube.is_sanity(force_check=True)
+        assert not app.cube.solved
+        assert VoidCubeAligner.find_alignment(app.cube).parity
+        assert _wrong_pieces_in_corners_frame(app.cube) == expected
+
+
+def test_ruwix_alg_on_solved_cube() -> None:
+    """On a solved Void Cube, Ruwix's sequence flips the parity and moves no corners:
+    UF and UR swap and UL flips in place (3 edges out of place)."""
     app = _void_app()
-    app.op.play(Algs.parse(_TWO_CORNERS_SWAPPED_SOLUTION), animation=False)
+    app.op.play(Algs.parse(RUWIX_PARITY_ALG), animation=False)
 
     assert not app.cube.solved
     assert VoidCubeAligner.find_alignment(app.cube).parity
-    assert _wrong_pieces_in_corners_frame(app.cube) == (2, 0)
+    assert _wrong_pieces_in_corners_frame(app.cube) == (0, 3)
 
 
+@pytest.mark.parametrize("case", ["corners", "edges"])
 @pytest.mark.parametrize("seed", range(5))
-def test_two_corner_swap_alg_after_scramble_and_solve(seed: int) -> None:
-    """Scramble, solve with the solver, create the two-corner swap, fix it with the algorithm."""
+def test_ruwix_alg_fixes_parity_after_scramble_and_solve(seed: int, case: str) -> None:
+    """Scramble and solve, set up the parity case, then Ruwix's sequence fixes the
+    parity: the bottom two layers are as before, and the solver finishes the
+    last layer with no Void parity left to fix."""
     app = _void_app()
     cube = app.cube
     app.scramble(seed, None, animation=False, verbose=False)
     Solvers.by_name(SolverName.CFOP, app.op).solve(debug=False, animation=False)
-    assert cube.solved
+    assert _fully_solved(cube)
 
-    app.op.play(Algs.parse(_TWO_CORNERS_SWAPPED_SOLUTION).inv(), animation=False)
-    assert not cube.solved
-    assert _wrong_pieces_in_corners_frame(cube) == (2, 0)
+    _paint_parity_case(app, _CORNER_SWAP_CELLS if case == "corners" else _EDGE_SWAP_CELLS)
+    assert VoidCubeAligner.find_alignment(cube).parity
+    bottom_before = _bottom_two_layers(cube)
 
-    app.op.play(Algs.parse(_TWO_CORNERS_SWAPPED_SOLUTION), animation=False)
+    app.op.play(Algs.parse(RUWIX_PARITY_ALG), animation=False)
+
+    assert not VoidCubeAligner.find_alignment(cube).parity
+    assert _bottom_two_layers(cube) == bottom_before
+
+    result = Solvers.by_name(SolverName.CFOP, app.op).solve(debug=False, animation=False)
     assert cube.solved
+    assert result.was_void_center_parity is None
