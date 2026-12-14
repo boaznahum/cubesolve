@@ -193,3 +193,49 @@ def test_parity_fix_is_one_e_move_keeping_top_and_bottom() -> None:
     history_after = len(app.op.history())
     assert not aligner.fix_parity()
     assert len(app.op.history()) == history_after
+
+
+def _wrong_pieces_in_corners_frame(cube: Cube) -> tuple[int, int]:
+    """(wrong corners, wrong edges) relative to the frame the corners define."""
+    from cube.domain.model.FaceName import FaceName
+
+    alignment = VoidCubeAligner.find_alignment(cube)
+    frame = VoidCubeAligner.current_frame(cube)
+    for name, n in alignment.moves:
+        frame = _turn_frame(frame, name, n)
+    order = tuple(FaceName)
+
+    def home(edges: object) -> bool:
+        return all(pe.color == frame[order.index(pe.face.name)] for pe in edges)  # type: ignore[attr-defined]
+
+    wrong_corners = sum(1 for c in cube.corners if not home(c.slice.edges))
+    wrong_edges = sum(1 for e in cube.edges if not home(e.get_slice(0).edges))
+    return wrong_corners, wrong_edges
+
+
+def test_two_corner_swap_alg_swaps_only_two_corners() -> None:
+    """Played on a solved Void Cube, the 19-move algorithm swaps exactly two
+    corners and moves nothing else (checked forward, not via its inverse)."""
+    app = _void_app()
+    app.op.play(Algs.parse(_TWO_CORNERS_SWAPPED_SOLUTION), animation=False)
+
+    assert not app.cube.solved
+    assert VoidCubeAligner.find_alignment(app.cube).parity
+    assert _wrong_pieces_in_corners_frame(app.cube) == (2, 0)
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_two_corner_swap_alg_after_scramble_and_solve(seed: int) -> None:
+    """Scramble, solve with the solver, create the two-corner swap, fix it with the algorithm."""
+    app = _void_app()
+    cube = app.cube
+    app.scramble(seed, None, animation=False, verbose=False)
+    Solvers.by_name(SolverName.CFOP, app.op).solve(debug=False, animation=False)
+    assert cube.solved
+
+    app.op.play(Algs.parse(_TWO_CORNERS_SWAPPED_SOLUTION).inv(), animation=False)
+    assert not cube.solved
+    assert _wrong_pieces_in_corners_frame(cube) == (2, 0)
+
+    app.op.play(Algs.parse(_TWO_CORNERS_SWAPPED_SOLUTION), animation=False)
+    assert cube.solved
