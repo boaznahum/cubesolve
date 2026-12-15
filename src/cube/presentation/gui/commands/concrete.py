@@ -460,13 +460,20 @@ class SetSizeCommand(Command):
 class VoidModeToggleCommand(Command):
     """Command to toggle Void Cube mode (a 3x3 without centers).
 
-    The cube keeps its state; only the centers become hidden (or visible
-    again). The mode is kept across resets and size changes, and only takes
+    The cube keeps its state; only the centers become hidden. When leaving
+    Void mode, the centers get the colors the corners choose, so the cube
+    is a normal, solvable 3x3. The mode is kept across resets and size changes, and only takes
     effect on a 3x3 cube.
     """
 
     def execute(self, ctx: CommandContext) -> CommandResult:
         cube = ctx.cube
+        if cube.is_void:
+            # Leaving Void mode: the centers become visible again. Give them
+            # the colors the corners choose (and a consistent parity), so the
+            # cube is a normal, solvable 3x3 that looks like the Void Cube did.
+            from cube.domain.solver.common.VoidCubeAligner import VoidCubeAligner
+            VoidCubeAligner.make_centers_consistent(cube)
         cube.void_mode = not cube.void_mode
         state = "ON" if cube.void_mode else "OFF"
         note = "" if cube.size == 3 or not cube.void_mode else " (takes effect on a 3x3)"

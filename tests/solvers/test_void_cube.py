@@ -140,16 +140,11 @@ def test_two_corners_swapped_is_void_parity() -> None:
     cube = app.cube
     _paint_parity_case(app, _CORNER_SWAP_CELLS)
 
-    # Relative to the corners' frame, exactly two corners are out of place,
-    # and the centers must move by a slice quarter turn: that is the parity.
-    alignment = VoidCubeAligner.find_alignment(cube)
-    assert alignment.parity
-    assert len(alignment.moves) == 1
-
-    # In the frame the corners define, 6 corners are home and 2 are swapped
+    # In the frame the corners define, 6 corners are home and 2 are swapped:
+    # corner parity is odd, edge parity even. That is the Void parity.
+    assert VoidCubeAligner.has_parity(cube)
     assert not cube.solved
-    (slice_name, turns), = alignment.moves
-    corners_frame = _turn_frame(VoidCubeAligner.current_frame(cube), slice_name, turns)
+    corners_frame = VoidCubeAligner.corner_frame(cube)
     assert VoidCubeAligner.corners_matching(cube, corners_frame) == 6
 
     solver = Solvers.by_name(SolverName.LBL, app.op)
@@ -185,8 +180,8 @@ def test_void_solve(solver_name: SolverName, seed: int) -> None:
     solver = Solvers.by_name(solver_name, app.op)
     solver.solve(debug=False, animation=False)
     assert app.cube.solved
-    # The regular solver solves relative to the hidden centers,
-    # so they end up solved too.
+    # The solver wrote the corners' frame onto the hidden centers
+    # and solved relative to it, so they end up solved too.
     assert _fully_solved(app.cube)
 
 
@@ -235,7 +230,7 @@ def test_parity_fix_is_one_e_move_keeping_top_and_bottom() -> None:
     history_before = len(app.op.history())
 
     aligner = VoidCubeAligner(app.op)
-    assert aligner.fix_parity()
+    assert aligner.prepare()
 
     # Headings (the on-screen explanation) are in the history too; keep moves only
     played = [a for a in app.op.history()[history_before:] if a.count() > 0]
@@ -245,7 +240,7 @@ def test_parity_fix_is_one_e_move_keeping_top_and_bottom() -> None:
 
     # The parity is gone: a second look plays nothing
     history_after = len(app.op.history())
-    assert not aligner.fix_parity()
+    assert not aligner.prepare()
     assert len(app.op.history()) == history_after
 
 
@@ -253,10 +248,7 @@ def _wrong_pieces_in_corners_frame(cube: Cube) -> tuple[int, int]:
     """(wrong corners, wrong edges) relative to the frame the corners define."""
     from cube.domain.model.FaceName import FaceName
 
-    alignment = VoidCubeAligner.find_alignment(cube)
-    frame = VoidCubeAligner.current_frame(cube)
-    for name, n in alignment.moves:
-        frame = _turn_frame(frame, name, n)
+    frame = VoidCubeAligner.corner_frame(cube)
     order = tuple(FaceName)
 
     def home(edges: object) -> bool:
@@ -274,7 +266,7 @@ def test_parity_cases_are_what_they_claim() -> None:
         _paint_parity_case(app, cells)
         assert app.cube.is_sanity(force_check=True)
         assert not app.cube.solved
-        assert VoidCubeAligner.find_alignment(app.cube).parity
+        assert VoidCubeAligner.has_parity(app.cube)
         assert _wrong_pieces_in_corners_frame(app.cube) == expected
 
 
@@ -285,7 +277,7 @@ def test_ruwix_alg_on_solved_cube() -> None:
     app.op.play(Algs.parse(RUWIX_PARITY_ALG), animation=False)
 
     assert not app.cube.solved
-    assert VoidCubeAligner.find_alignment(app.cube).parity
+    assert VoidCubeAligner.has_parity(app.cube)
     assert _wrong_pieces_in_corners_frame(app.cube) == (0, 3)
 
 
@@ -302,14 +294,81 @@ def test_ruwix_alg_fixes_parity_after_scramble_and_solve(seed: int, case: str) -
     assert _fully_solved(cube)
 
     _paint_parity_case(app, _CORNER_SWAP_CELLS if case == "corners" else _EDGE_SWAP_CELLS)
-    assert VoidCubeAligner.find_alignment(cube).parity
+    assert VoidCubeAligner.has_parity(cube)
     bottom_before = _bottom_two_layers(cube)
 
     app.op.play(Algs.parse(RUWIX_PARITY_ALG), animation=False)
 
-    assert not VoidCubeAligner.find_alignment(cube).parity
+    assert not VoidCubeAligner.has_parity(cube)
     assert _bottom_two_layers(cube) == bottom_before
 
     result = Solvers.by_name(SolverName.CFOP, app.op).solve(debug=False, animation=False)
     assert cube.solved
     assert result.was_void_center_parity is None
+
+
+def _scramble_hidden_centers(cube: Cube, seed: int) -> None:
+    """Give the hidden centers arbitrary colors (even impossible ones)."""
+    import random
+
+    from cube.domain.model.Color import Color
+
+    rng = random.Random(seed)
+    colors = [c for c in Color if c is not Color.UNCOLORED]
+    VoidCubeAligner.write_centers(cube, tuple(rng.choice(colors) for _ in range(6)))
+
+
+@pytest.mark.parametrize("solver_name", _SOLVERS, ids=lambda s: s.value)
+@pytest.mark.parametrize("seed", range(4))
+def test_void_solver_does_not_read_hidden_centers(solver_name: SolverName, seed: int) -> None:
+    """The solver must not peek at the centers a real Void Cube does not have.
+
+    Solve the same scramble several times, each time with different garbage
+    in the hidden centers: the moves played must be the same every time.
+    """
+    from cube.presentation.gui.backends.webgl.CubeStateSerializer import (
+        apply_cube_colors,
+        extract_cube_color_names,
+    )
+
+    app = _void_app()
+    app.scramble(seed, None, animation=False, verbose=False)
+    scrambled = extract_cube_color_names(app.cube)
+
+    solutions: list[list[str]] = []
+    for centers_seed in range(3):
+        apply_cube_colors(app.cube, scrambled)
+        if centers_seed:
+            _scramble_hidden_centers(app.cube, 100 * seed + centers_seed)
+        history_before = len(app.op.history())
+        Solvers.by_name(solver_name, app.op).solve(debug=False, animation=False)
+        assert app.cube.solved
+        solutions.append([str(a) for a in app.op.history()[history_before:] if a.count() > 0])
+
+    assert solutions[1] == solutions[0]
+    assert solutions[2] == solutions[0]
+
+
+@pytest.mark.parametrize("cells", [_CORNER_SWAP_CELLS, _EDGE_SWAP_CELLS], ids=["corners", "edges"])
+def test_leaving_void_mode_gives_a_solvable_3x3(cells: list[tuple[str, int]]) -> None:
+    """Turning Void off gives the centers colors that make a normal 3x3,
+    even when the Void Cube has parity and the hidden centers are garbage."""
+    from types import SimpleNamespace
+
+    from cube.presentation.gui.commands import Commands
+    from cube.presentation.gui.commands.base import CommandContext
+
+    app = _void_app()
+    _paint_parity_case(app, cells)
+    _scramble_hidden_centers(app.cube, 7)
+    stickers_before = [_face_stickers(app.cube, f) for f in "UDFBRL"]
+
+    # The toolbar's Void button / key V
+    ctx = CommandContext(window=SimpleNamespace(app=app))  # type: ignore[arg-type]
+    Commands.VOID_MODE_TOGGLE.execute(ctx)
+    assert not app.cube.void_mode
+
+    assert [_face_stickers(app.cube, f) for f in "UDFBRL"] == stickers_before
+    assert app.cube.is_sanity(force_check=True)
+    Solvers.by_name(SolverName.LBL, app.op).solve(debug=False, animation=False)
+    assert _fully_solved(app.cube)

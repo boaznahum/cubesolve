@@ -48,6 +48,19 @@ Void Cube parity handling.
   on both cases (after scramble + CFOP solve, seeds 0-4) the bottom two layers are
   unchanged, the parity is gone, and the solver finishes with no Void parity.
 
+## Solver no longer reads the hidden centers (v1.86.3)
+- Boaz: the solver was "cheating" by using the hidden center colors.
+- `VoidCubeAligner.prepare()` picks the frame from the corners only (24 orientations
+  of `cube.original_scheme`, most corners in place, ties by color names), WRITES it
+  onto the centers (never reads them), checks corner-vs-edge permutation parity in
+  that frame, plays one E if odd, then writes the frame again.
+- `find_alignment` / `fix_parity` / `VoidAlignment` removed.
+- Leaving Void mode: `make_centers_consistent()` (frame, or frame turned by one E if
+  parity) so the visible 3x3 is reachable and solvable.
+- Test `test_void_solver_does_not_read_hidden_centers`: same scramble, garbage hidden
+  centers, identical moves (LBL/CFOP/Kociemba). Checked it fails if prepare does
+  not overwrite the centers.
+
 ## Next steps / ideas
 - Status bar could show "Void" when the mode is on.
-- Not committed yet: waiting for user approval.
+- v1.86.3 not committed yet: waiting for user approval.

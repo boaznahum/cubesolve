@@ -120,16 +120,18 @@ class AbstractSolver(Solver, ABC):
             self._debug_override = None
 
     def _fix_void_parity(self) -> bool:
-        """Void Cube: fix Void Cube parity with one E move before solving.
+        """Void Cube: get the cube ready for solving without using its centers.
 
-        See ``VoidCubeAligner``. Child solvers (e.g. the 3x3 solver inside an
-        orchestrator) find no parity left and play nothing.
+        See ``VoidCubeAligner.prepare``: the corners choose the frame, which is
+        written onto the hidden centers (they are never read), and one E is
+        played if the cube has Void Cube parity. Child solvers (e.g. the 3x3
+        solver inside an orchestrator) find no parity left and play nothing.
 
         Returns True if Void Cube parity was found (and fixed).
         """
         from cube.domain.solver.common.VoidCubeAligner import VoidCubeAligner
 
-        fixed = VoidCubeAligner(self._op).fix_parity()
+        fixed = VoidCubeAligner(self._op).prepare()
         if fixed:
             self._logger.log(
                 logging.DEBUG,

@@ -576,8 +576,9 @@ class Cube(CubeSupplier):
           shows a single color on its corners and edges, whatever the
           (hidden) centers are.
         - Viewers draw the centers as empty holes.
-        - Solvers first align the hidden centers with the corners
-          (see ``VoidCubeAligner``); this is where Void Cube parity shows up.
+        - Solvers never read the hidden centers: they let the corners choose
+          the frame, write it onto the centers, and fix Void Cube parity with
+          one E (see ``VoidCubeAligner``).
 
         The centers still exist in the model, they are simply not visible.
         """

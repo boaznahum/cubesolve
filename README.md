@@ -192,12 +192,17 @@ https://user-images.githubusercontent.com/3913990/172851026-05582a7f-1c12-4732-a
 Press `V`, or click **Void** in the WebGL toolbar, to toggle Void Cube mode: a 3x3 without centers. The centers are drawn
 as empty holes, and the cube counts as solved when every face shows one color on
 its corners and edges. The mode is kept across resets and size changes, and only
-takes effect on a 3x3.
+takes effect on a 3x3. Turning it off shows the centers again, colored to match the
+corners.
 
 **Void Cube parity.** Because the centers are invisible, a middle slice quarter
 turn can leave the hidden centers a quarter turn away from the frame the corners
 define. Solving relative to the corners then ends with two corners (or two edges)
 swapped.
+
+**The solver does not peek.** A real Void Cube has no centers, so the solver never
+looks at the hidden ones. It decides which color goes on which side from the corners,
+the way a person does, and works from corners and edges only.
 
 **The fix: one E move.** Before solving, the solver checks for this parity and, if
 found, plays a single `E` with an on-screen heading. It reports `Void Center` parity.

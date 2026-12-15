@@ -174,13 +174,25 @@ The centers still exist in the model but are hidden: viewers draw them as holes
 `AbstractSolver.solve()` handles it for every solver, before `_solve_impl()`:
 
 1. If the Void Cube is already solved, nothing is played.
-2. `VoidCubeAligner` (in `common/`) picks the center arrangement that matches the
-   most corners (ties broken by colors only, so the choice does not depend on the
-   hidden centers). If the hidden centers are an odd number of slice quarter turns
-   away from it, the cube has Void Cube parity (seen by a person as two corners or
-   two edges swapped).
-3. Parity is fixed with a single `E` (middle horizontal layer, turned like D),
+2. `VoidCubeAligner.prepare()` (in `common/`) never reads the hidden centers, as a
+   person holding a real Void Cube cannot. It picks the frame from the corners: of
+   the 24 orientations of the color scheme, the one with the most corners in place
+   (ties broken by colors only). It **writes** that frame onto the hidden centers,
+   discarding whatever they held.
+3. If corner permutation parity differs from edge permutation parity in that frame,
+   the cube has Void Cube parity (seen by a person as two corners or two edges
+   swapped). It is fixed with a single `E` (middle horizontal layer, turned like D),
    played under an annotation heading, and reported as `ParityType.VoidCenter`.
-   E is used because the U and D layers do not move.
-4. The regular 3x3 solver then finishes the cube, relative to the hidden centers.
-   Child solvers run the same check, find no parity, and play nothing.
+   E is used because the U and D layers do not move. The frame is written again
+   (E carried the centers along; the corners did not move).
+4. The regular 3x3 solver then finishes the cube, relative to the centers the
+   corners chose. Child solvers run the same step, find no parity, and play nothing.
+
+`tests/solvers/test_void_cube.py::test_void_solver_does_not_read_hidden_centers`
+solves the same scramble with different garbage in the hidden centers and checks
+the moves are identical.
+
+Leaving Void mode (`VoidModeToggleCommand`) calls
+`VoidCubeAligner.make_centers_consistent()`: the centers get the corners' frame
+(one E quarter turn away if the cube has parity), so the visible cube is a
+reachable 3x3 that the regular solvers can solve.
