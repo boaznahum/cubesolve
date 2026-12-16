@@ -204,8 +204,14 @@ swapped.
 looks at the hidden ones. It decides which color goes on which side from the corners,
 the way a person does, and works from corners and edges only.
 
-**The fix: one E move.** Before solving, the solver checks for this parity and, if
-found, plays a single `E` with an on-screen heading. It reports `Void Center` parity.
+**The solver finds it like a person.** It builds the first two layers, then solves
+the last layer. With parity, the last layer ends with **two corners swapped**, as on
+your real cube. Only then does it play a single `E`, under the heading "Void Cube
+parity: two corners are swapped", re-solve the middle layer and finish the last
+layer. It reports `Void Center` parity. (Kociemba and the other solvers without a
+first-two-layers step build the first two layers with the beginner method.)
+
+**The fix: one E move.**
 
 - `E` turns only the **middle horizontal layer**, between the top (U) and bottom (D)
   layers, in the same direction as `D`: as seen from the front, the front middle

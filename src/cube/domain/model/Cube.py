@@ -577,8 +577,9 @@ class Cube(CubeSupplier):
           (hidden) centers are.
         - Viewers draw the centers as empty holes.
         - Solvers never read the hidden centers: they let the corners choose
-          the frame, write it onto the centers, and fix Void Cube parity with
-          one E (see ``VoidCubeAligner``).
+          the frame and write it onto the centers. Like a person, they find
+          Void Cube parity at the last layer (two corners swapped) and fix it
+          with one E (see ``VoidCubeAligner``).
 
         The centers still exist in the model, they are simply not visible.
         """

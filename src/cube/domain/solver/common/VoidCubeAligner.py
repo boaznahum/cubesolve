@@ -29,23 +29,53 @@ a normal 3x3 never reaches: corner parity != edge parity, measured in the
 frame of the corners. A person then finds two corners (or two edges)
 swapped at the end.
 
-The fix is one quarter turn of the E slice: the middle horizontal layer,
-between U and D, turned the same way as D (front -> right -> back -> left).
-It swaps the parity of the edges and leaves every corner where it is, so
-the top and bottom layers stay as they are. Any single slice quarter turn
-would do; E is the one that is easiest to follow.
+How the solver finds it: like a person
+-------------------------------------
+A person cannot see the parity at the start. They solve the first two
+layers, then the last layer, and only at the end find two corners swapped.
+The solver does the same (``solve``):
+
+1. Build the first two layers.
+2. If the cube has Void Cube parity, solve the last layer as far as it
+   goes: it ends with two corners swapped, exactly what a person sees.
+3. Fix it with one quarter turn of the E slice: the middle horizontal
+   layer, between U and D, turned the same way as D (front -> right ->
+   back -> left). It moves no corner, so the top and bottom layers stay
+   as they are; only the four middle-layer edges move. Any single slice
+   quarter turn would do; E is the one that is easiest to follow.
+4. Re-solve the middle layer and finish the last layer.
+
+Whether there is parity is decided after the first two layers by counting
+swaps (corner vs edge permutation parity), from corners and edges only.
+
+How step 2 is done: the last layer cannot be solved as it is, so the solver
+works the last-layer moves out on a copy of the cube with the two corners
+(UFR, UBR) swapped back, then plays those moves on the real cube. On the real
+cube they leave exactly those two corners swapped.
 """
 
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 
+from cube.domain.algs.Alg import Alg
 from cube.domain.algs.Algs import Algs
 from cube.domain.model import Color, Cube
 from cube.domain.model.FaceName import FaceName
 from cube.domain.model.PartEdge import PartEdge
 from cube.domain.solver.protocols import OperatorProtocol
+from cube.domain.solver.solver import SolverResults, SolveStep
+
+# Steps that end before the last layer: Void Cube parity does not show yet.
+_BEFORE_LAST_LAYER: frozenset[SolveStep] = frozenset(
+    {SolveStep.L1x, SolveStep.L1, SolveStep.L2, SolveStep.F2L}
+)
+
+# Cubes being solved right now in Void mode (by id), so that solvers called
+# from inside the Void Cube flow (sub-solvers, helpers) just solve.
+_SOLVING: set[int] = set()
 
 # Where a center moves for one (clockwise) quarter turn of each middle slice.
 #   M follows L: F -> D -> B -> U -> F
@@ -224,28 +254,141 @@ class VoidCubeAligner:
 
     # -- solving -------------------------------------------------------------
 
-    def prepare(self) -> bool:
-        """Get a Void Cube ready for the regular 3x3 solver.
+    @staticmethod
+    def is_solving(cube: Cube) -> bool:
+        """True while the Void Cube flow is solving ``cube``."""
+        return id(cube) in _SOLVING
 
-        Chooses the frame from the corners, writes it onto the hidden
-        centers, and plays one E if the cube has Void Cube parity (then
-        writes the frame again, since E carried the centers along; the
-        corners did not move, so it is the same frame).
+    @staticmethod
+    @contextmanager
+    def solving(cube: Cube) -> Iterator[None]:
+        _SOLVING.add(id(cube))
+        try:
+            yield
+        finally:
+            _SOLVING.discard(id(cube))
 
-        Returns True if the cube had parity (and E was played).
+    def write_corner_frame(self) -> _Frame:
+        """Choose the frame from the corners and write it onto the hidden centers."""
+        frame = self.corner_frame(self._cube)
+        self.write_centers(self._cube, frame)
+        return frame
+
+    def solve(self,
+              solve_step: Callable[[SolveStep], SolverResults],
+              supported_steps: Sequence[SolveStep],
+              what: SolveStep) -> tuple[SolverResults, bool]:
+        """Solve a Void Cube the way a person does (see the module docstring).
+
+        ``solve_step`` runs the regular solver for one step. Returns the
+        solver's results and whether the cube had Void Cube parity.
         """
-        cube = self._cube
-        frame = self.corner_frame(cube)
-        self.write_centers(cube, frame)
-        if not self.has_parity(cube, frame):
-            return False
+        self.write_corner_frame()
+        if what in _BEFORE_LAST_LAYER:
+            return solve_step(what), False
 
+        # 1. The first two layers
+        self._solve_first_two_layers(solve_step, supported_steps)
+
+        frame = self.write_corner_frame()
+        if not self.has_parity(self._cube, frame):
+            return solve_step(what), False
+
+        # 2. The last layer, as far as it goes: two corners stay swapped
+        self._bring_last_layer_up()
+        self._solve_last_layer_leaving_two_corners_swapped(solve_step, what)
+
+        # 3. The fix: one E, with the last layer on top
+        self._bring_last_layer_up()
         with self._op.annotation.annotate(
-            h1="Void Cube parity",
+            h1="Void Cube parity: two corners are swapped",
             h2="E: middle layer, like D (front -> right)",
-            h3="top and bottom layers do not move",
+            h3="then re-solve the middle layer and the last layer",
         ):
             self._op.play(Algs.E)
-        self.write_centers(cube, frame)
-        return True
 
+        # 4. Re-solve the middle layer and finish
+        self.write_corner_frame()
+        return solve_step(what), True
+
+    def _solve_first_two_layers(self,
+                                solve_step: Callable[[SolveStep], SolverResults],
+                                supported_steps: Sequence[SolveStep]) -> None:
+        if SolveStep.L2 in supported_steps:
+            solve_step(SolveStep.L2)
+        elif SolveStep.F2L in supported_steps:
+            solve_step(SolveStep.F2L)
+        else:
+            # Solvers without a first-two-layers step (e.g. Kociemba): build
+            # them with the beginner method, as a person would.
+            from cube.domain.solver import Solvers
+            from cube.domain.solver.SolverName import SolverName
+
+            Solvers.by_name(SolverName.LBL, self._op).solve(
+                debug=None, animation=None, what=SolveStep.L2)
+
+    def _last_layer_face(self) -> FaceName | None:
+        """The face whose layer is the only one not solved (corners' frame)."""
+        cube = self._cube
+        frame = self.corner_frame(cube)
+
+        def home(stickers: Sequence[PartEdge]) -> bool:
+            return all(pe.color == frame[_FACES.index(pe.face.name)] for pe in stickers)
+
+        pieces = [*self._corner_stickers(cube), *self._edge_stickers(cube)]
+        for fn in _FACES:
+            if all(home(st) for st in pieces if all(pe.face.name != fn for pe in st)):
+                return fn
+        return None
+
+    def _bring_last_layer_up(self) -> None:
+        face = self._last_layer_face()
+        if face is None or face == FaceName.U:
+            return
+        alg = self._cube.layout.get_bring_face_alg(FaceName.U, face).simplify()
+        with self._op.annotation.annotate(h2="Last layer on top"):
+            self._op.play(alg)
+
+    def _solve_last_layer_leaving_two_corners_swapped(
+            self,
+            solve_step: Callable[[SolveStep], SolverResults],
+            what: SolveStep) -> None:
+        """Play the last-layer moves that leave only UFR and UBR swapped."""
+        op = self._op
+        cube = self._cube
+
+        # Work the moves out on the cube with UFR/UBR swapped back (a normal 3x3)
+        swap_ufr_ubr(cube)
+        self.write_corner_frame()
+        moves: list[Alg] = []
+        try:
+            with op.with_animation(animation=False), op.save_history():
+                n = len(op.history())
+                solve_step(what)
+                moves = list(op.history()[n:])
+                for alg in reversed(moves):
+                    op.play(alg, True, animation=False)
+        finally:
+            swap_ufr_ubr(cube)
+            self.write_corner_frame()
+
+        # Play them on the real cube
+        for alg in moves:
+            op.play(alg)
+
+
+def swap_ufr_ubr(cube: Cube) -> None:
+    """Swap the stickers of the UFR and UBR corners, as a T-perm moves them.
+
+    UFR -> UBR keeps the U sticker on U, F goes to R, R goes to B (a quarter
+    turn about U), and back. Used to work out the last-layer moves of a cube
+    with Void Cube parity; the stickers are always swapped back.
+    """
+    up, front, right, back = cube.up, cube.front, cube.right, cube.back
+    ufr = front.corner_top_right.slice
+    ubr = right.corner_top_right.slice
+    for f1, f2 in ((up, up), (front, right), (right, back)):
+        e1 = ufr.get_face_edge(f1)
+        e2 = ubr.get_face_edge(f2)
+        e1._color, e2._color = e2._color, e1._color
+    cube.reset_after_faces_changes()

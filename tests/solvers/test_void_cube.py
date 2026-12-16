@@ -9,8 +9,10 @@ from __future__ import annotations
 import pytest
 
 from cube.application.AbstractApp import AbstractApp
+from cube.domain.algs.Alg import Alg
 from cube.domain.algs.Algs import Algs
 from cube.domain.model import Cube
+from cube.domain.model.FaceName import FaceName
 from cube.domain.solver import Solvers
 from cube.domain.solver.common.VoidCubeAligner import VoidCubeAligner, _turn_frame
 from cube.domain.solver.SolverName import SolverName
@@ -219,34 +221,100 @@ def _face_stickers(cube: Cube, face_name: str) -> list[object]:
     return [p.face_color(face) for p in (*face.corners, *face.edges)]
 
 
-def test_parity_fix_is_one_e_move_keeping_top_and_bottom() -> None:
-    """The parity fix is a single E: the U and D layers do not move."""
+def _solve_and_split_at_parity_fix(app: AbstractApp,
+                                   solver_name: SolverName) -> tuple[list[Alg], list[Alg]] | None:
+    """Solve, and return the moves (before the Void parity heading, from it on).
+
+    The cube is left as it was before solving. None if there was no parity.
+    """
+    from cube.presentation.gui.backends.webgl.CubeStateSerializer import (
+        apply_cube_colors,
+        extract_cube_color_names,
+    )
+
+    start = extract_cube_color_names(app.cube)
+    n = len(app.op.history())
+    result = Solvers.by_name(solver_name, app.op).solve(debug=False, animation=False)
+    assert app.cube.solved
+    algs = list(app.op.history()[n:])
+    apply_cube_colors(app.cube, start)
+    if result.was_void_center_parity is None:
+        return None
+    at = next(i for i, a in enumerate(algs) if "Void Cube parity" in str(a))
+    return algs[:at], algs[at:]
+
+
+_ALL_3X3_SOLVERS = [s for s in SolverName
+                    if s.meta.user_visible and s.meta.implemented and s.meta.get_skip_reason(3) is None]
+
+
+@pytest.mark.parametrize("solver_name", _ALL_3X3_SOLVERS, ids=lambda s: s.value)
+@pytest.mark.parametrize("seed", [0, 2, 3])
+def test_parity_is_found_at_the_last_layer_like_a_person(solver_name: SolverName, seed: int) -> None:
+    """Like a person: the first two layers and the last layer get solved, two
+    corners stay swapped, and only then one E fixes it, keeping U and D."""
     app = _void_app()
     cube = app.cube
-    _paint_parity_case(app, _CORNER_SWAP_CELLS)
+    app.scramble(seed, None, animation=False, verbose=False)
+    split = _solve_and_split_at_parity_fix(app, solver_name)
+    assert split is not None, "scrambles 0, 2, 3 have Void parity"
+    before_fix, fix_and_rest = split
 
+    for alg in before_fix:
+        app.op.play(alg, animation=False)
+
+    # Just before the fix: exactly two corners swapped, everything else home,
+    # and the last layer (with the two corners) on top
+    assert _wrong_pieces_in_corners_frame(cube) == (2, 0)
+    frame = VoidCubeAligner.corner_frame(cube)
+    up = cube.up
+    faces = list(FaceName)
+    wrong_on_top = [c for c in up.corners
+                    if not all(pe.color == frame[faces.index(pe.face.name)]
+                               for pe in c.slice.edges)]
+    assert len(wrong_on_top) == 2
+
+    # The fix is one E: U and D do not move
+    moves = [a for a in fix_and_rest if a.count() > 0]
+    assert str(moves[0]) == str(Algs.E)
     up_before = _face_stickers(cube, "U")
     down_before = _face_stickers(cube, "D")
-    history_before = len(app.op.history())
-
-    aligner = VoidCubeAligner(app.op)
-    assert aligner.prepare()
-
-    # Headings (the on-screen explanation) are in the history too; keep moves only
-    played = [a for a in app.op.history()[history_before:] if a.count() > 0]
-    assert [str(a) for a in played] == [str(Algs.E)]
+    app.op.play(Algs.E, animation=False)
     assert _face_stickers(cube, "U") == up_before
     assert _face_stickers(cube, "D") == down_before
 
-    # The parity is gone: a second look plays nothing
-    history_after = len(app.op.history())
-    assert not aligner.prepare()
-    assert len(app.op.history()) == history_after
+    for alg in fix_and_rest:
+        if alg is not moves[0]:
+            app.op.play(alg, animation=False)
+    assert cube.solved
+
+
+@pytest.mark.parametrize("solver_name", _ALL_3X3_SOLVERS, ids=lambda s: s.value)
+@pytest.mark.parametrize("seed", range(10))
+def test_every_solver_solves_void_cube(solver_name: SolverName, seed: int) -> None:
+    app = _void_app()
+    app.scramble(seed, None, animation=False, verbose=False)
+    Solvers.by_name(solver_name, app.op).solve(debug=False, animation=False)
+    assert app.cube.solved
+
+
+def test_swap_ufr_ubr_is_what_a_t_perm_does_to_the_corners() -> None:
+    from cube.domain.solver.common.VoidCubeAligner import swap_ufr_ubr
+
+    def corner_stickers(cube: Cube) -> list[object]:
+        return [pe.color for c in cube.corners for pe in c.slice.edges]
+
+    a = _void_app()
+    b = _void_app()
+    for app in (a, b):
+        app.op.play(Algs.parse("R U F' L2 B D'"), animation=False)
+    a.op.play(Algs.parse(_T_PERM), animation=False)
+    swap_ufr_ubr(b.cube)
+    assert corner_stickers(a.cube) == corner_stickers(b.cube)
 
 
 def _wrong_pieces_in_corners_frame(cube: Cube) -> tuple[int, int]:
     """(wrong corners, wrong edges) relative to the frame the corners define."""
-    from cube.domain.model.FaceName import FaceName
 
     frame = VoidCubeAligner.corner_frame(cube)
     order = tuple(FaceName)

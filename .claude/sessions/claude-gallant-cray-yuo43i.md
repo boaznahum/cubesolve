@@ -61,6 +61,18 @@ Void Cube parity handling.
   centers, identical moves (LBL/CFOP/Kociemba). Checked it fails if prepare does
   not overwrite the centers.
 
+## Parity found at the last layer, like a person (v1.86.4)
+- Boaz: detecting parity at the start (and playing E on the scrambled cube) is not
+  what a person can do; the tutorial finds it at the end. Asked to change and publish.
+- `VoidCubeAligner.solve()`: write corners' frame; first two layers (L2 / F2L /
+  beginner L2 helper for Kociemba etc.); if parity: last layer on top, LL moves worked
+  out on the cube with UFR/UBR swapped back (`swap_ufr_ubr`), played on the real cube
+  -> exactly two corners swapped; heading + E; re-solve. Nested solvers skip the flow
+  (`is_solving`). `prepare()` removed.
+- Tests: all user-visible 3x3 solvers (LBL, CFOP, Kociemba, Cage, Big LBL) solve seeds
+  0-9; on seeds 0/2/3 the state just before the heading is exactly 2 corners wrong on
+  U, E keeps U and D; swap_ufr_ubr == T-perm on corners.
+
 ## Next steps / ideas
 - Status bar could show "Void" when the mode is on.
-- v1.86.3 not committed yet: waiting for user approval.
+- v1.86.4: user asked to publish.

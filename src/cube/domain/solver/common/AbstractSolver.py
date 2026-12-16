@@ -94,12 +94,12 @@ class AbstractSolver(Solver, ABC):
                     count_before = self._op.count
 
                     void_parity: bool = False
-                    if self._cube.is_void:
-                        if self._cube.solved:
-                            return SolverResults()
-                        void_parity = self._fix_void_parity()
-
-                    result = self._solve_impl(what)
+                    if self._cube.is_void and self._cube.solved:
+                        return SolverResults()
+                    if self._cube.is_void and not self._in_void_flow():
+                        result, void_parity = self._solve_void(what)
+                    else:
+                        result = self._solve_impl(what)
                     if void_parity:
                         result.add_void_center_parity(ParityFix.NonAdvanced)
                     count_after = self._op.count
@@ -119,25 +119,32 @@ class AbstractSolver(Solver, ABC):
             self.__logger.setLevel(saved_level)
             self._debug_override = None
 
-    def _fix_void_parity(self) -> bool:
-        """Void Cube: get the cube ready for solving without using its centers.
+    def _in_void_flow(self) -> bool:
+        from cube.domain.solver.common.VoidCubeAligner import VoidCubeAligner
+        return VoidCubeAligner.is_solving(self._cube)
 
-        See ``VoidCubeAligner.prepare``: the corners choose the frame, which is
-        written onto the hidden centers (they are never read), and one E is
-        played if the cube has Void Cube parity. Child solvers (e.g. the 3x3
-        solver inside an orchestrator) find no parity left and play nothing.
+    def _solve_void(self, what: SolveStep) -> tuple[SolverResults, bool]:
+        """Void Cube: solve without the centers, finding parity like a person.
 
-        Returns True if Void Cube parity was found (and fixed).
+        See ``VoidCubeAligner.solve``: the corners choose the frame (the hidden
+        centers are written, never read), the first two layers are built, and
+        if the cube has Void Cube parity the last layer ends with two corners
+        swapped, fixed with one E. Solvers called from inside (sub-solvers,
+        helpers) solve normally.
+
+        Returns the results and whether Void Cube parity was found (and fixed).
         """
         from cube.domain.solver.common.VoidCubeAligner import VoidCubeAligner
 
-        fixed = VoidCubeAligner(self._op).prepare()
-        if fixed:
+        with VoidCubeAligner.solving(self._cube):
+            result, parity = VoidCubeAligner(self._op).solve(
+                self._solve_impl, self.supported_steps(), what)
+        if parity:
             self._logger.log(
                 logging.DEBUG,
-                "Void Cube parity: played E (middle layer, turned like D)",
+                "Void Cube parity: two corners swapped, played E (middle layer, turned like D)",
             )
-        return fixed
+        return result, parity
 
     @property
     def _is_2x2_solver(self) -> bool:

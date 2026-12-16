@@ -174,19 +174,25 @@ The centers still exist in the model but are hidden: viewers draw them as holes
 `AbstractSolver.solve()` handles it for every solver, before `_solve_impl()`:
 
 1. If the Void Cube is already solved, nothing is played.
-2. `VoidCubeAligner.prepare()` (in `common/`) never reads the hidden centers, as a
+2. `VoidCubeAligner.solve()` (in `common/`) never reads the hidden centers, as a
    person holding a real Void Cube cannot. It picks the frame from the corners: of
    the 24 orientations of the color scheme, the one with the most corners in place
    (ties broken by colors only). It **writes** that frame onto the hidden centers,
-   discarding whatever they held.
-3. If corner permutation parity differs from edge permutation parity in that frame,
-   the cube has Void Cube parity (seen by a person as two corners or two edges
-   swapped). It is fixed with a single `E` (middle horizontal layer, turned like D),
-   played under an annotation heading, and reported as `ParityType.VoidCenter`.
-   E is used because the U and D layers do not move. The frame is written again
-   (E carried the centers along; the corners did not move).
-4. The regular 3x3 solver then finishes the cube, relative to the centers the
-   corners chose. Child solvers run the same step, find no parity, and play nothing.
+   discarding whatever they held, so the regular solvers (which find faces by their
+   center color) work relative to the corners.
+3. It solves like a person, who only finds the parity at the end:
+   - the first two layers (`SolveStep.L2`, else `F2L`, else the beginner solver's L2);
+   - if corner and edge permutation parity differ in the corners' frame, the last
+     layer is solved "as far as it goes": the moves are worked out on the cube with
+     UFR/UBR swapped back (`swap_ufr_ubr`, what a T-perm does to the corners), then
+     played on the real cube, which ends with exactly those two corners swapped;
+   - one `E` (middle horizontal layer, turned like D) under the heading
+     "Void Cube parity: two corners are swapped", with the last layer on top, so the
+     U and D layers do not move; reported as `ParityType.VoidCenter`;
+   - the regular solver re-solves the middle layer and finishes.
+4. Solvers called from inside this flow (sub-solvers of an orchestrator, the
+   beginner helper) see `VoidCubeAligner.is_solving()` and just solve. Steps that end
+   before the last layer (`L1x`, `L1`, `L2`, `F2L`) only write the frame and solve.
 
 `tests/solvers/test_void_cube.py::test_void_solver_does_not_read_hidden_centers`
 solves the same scramble with different garbage in the hidden centers and checks
